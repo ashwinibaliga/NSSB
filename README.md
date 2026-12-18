@@ -29,9 +29,9 @@ Night-shift workers face 30% higher injury rates due to fatigue, with limited he
 - ESP32 (main controller)
 - MPU6050 (accelerometer/gyroscope)
 - MAX30102 (heart rate sensor)
-- active buzzer
-- Push button
-- oled display
+- ACTIVE BUZZER
+- PUSH BUTTON
+- OLED DISPLAY
  
 ## Why This Solution?
  
@@ -50,7 +50,7 @@ Night-shift workers face 30% higher injury rates due to fatigue, with limited he
 ## Next Steps
  
 - Build physical prototype with actual hardware
-- cancel button and active buzzer testing
+- Cancel button and active buzzer testing
 - Implement cloud alert system with GPS location
 - Test with real fall scenarios and false alarm prevention
  
