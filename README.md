@@ -29,10 +29,9 @@ Night-shift workers face 30% higher injury rates due to fatigue, with limited he
 - ESP32 (main controller)
 - MPU6050 (accelerometer/gyroscope)
 - MAX30102 (heart rate sensor)
-- NEO-6M GPS (location tracking)
-- Vibration motor
+- active buzzer
 - Push button
-- Li-ion battery with charging module
+- oled display
  
 ## Why This Solution?
  
@@ -51,7 +50,7 @@ Night-shift workers face 30% higher injury rates due to fatigue, with limited he
 ## Next Steps
  
 - Build physical prototype with actual hardware
-- Test vibration motor and cancel button functionality
+- cancel button and active buzzer testing
 - Implement cloud alert system with GPS location
 - Test with real fall scenarios and false alarm prevention
  
