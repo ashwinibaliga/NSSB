@@ -1,0 +1,86 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "users": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || (auth.uid === $uid && !data.exists() && newData.child('approvalStatus').val() === 'pending' && newData.child('approved').val() === false && newData.hasChildren(['name', 'email', 'role', 'requestedRole', 'approvalStatus', 'approved', 'registeredAt'])))",
+        ".validate": "newData.hasChildren(['email', 'role'])",
+        "role": {
+          ".validate": "newData.val() === 'worker' || (newData.val() === 'admin' && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || (auth.uid === $uid && !data.parent().exists() && newData.parent().child('approvalStatus').val() === 'pending')))"
+        },
+        "requestedRole": {
+          ".validate": "newData.val() === 'worker' || newData.val() === 'admin'"
+        },
+        "approvalStatus": {
+          ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected'"
+        },
+        "approved": {
+          ".validate": "newData.isBoolean()"
+        },
+        "$other": {
+          ".validate": true
+        }
+      }
+    },
+    "workerCredentials": {
+      ".read": false,
+      ".write": false
+    },
+    "locations": {
+      "$id": {
+        ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))"
+      }
+    },
+    "safety_band": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || (root.child('users').child(auth.uid).child('role').val() === 'worker' && root.child('users').child(auth.uid).child('accountStatus').val() === 'active' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || root.child('users').child(auth.uid).child('approved').val() === true)))",
+      ".write": "auth != null && auth.uid === 'REPLACE_WITH_EXISTING_ESP32_FIREBASE_AUTH_UID'"
+    },
+    "emergencyAlerts": {
+      ".indexOn": [
+        "receivedAt"
+      ],
+      "$alertId": {
+        ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+        ".write": "auth != null && (auth.uid === 'REPLACE_WITH_EXISTING_ESP32_FIREBASE_AUTH_UID' || (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)))))",
+        ".validate": "newData.hasChildren(['alertType', 'activatedAt', 'workerUid', 'deliveryStatus', 'status'])",
+        "alertType": {
+          ".validate": "newData.val() === 'manual_sos' || newData.val() === 'fall' || newData.val() === 'no_movement'"
+        },
+        "activatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "workerUid": {
+          ".validate": "newData.isString()"
+        },
+        "deliveryStatus": {
+          ".validate": "newData.val() === 'pending' || newData.val() === 'sent' || newData.val() === 'failed' || newData.val() === 'received' || newData.val() === 'delivered'"
+        },
+        "status": {
+          ".validate": "newData.val() === 'confirmed' || newData.val() === 'cancelled'"
+        },
+        "receivedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "testOnly": {
+          ".validate": "newData.isBoolean()"
+        },
+        "dashboardDeliveryMs": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": true
+        }
+      }
+    }
+  }
+}
