@@ -1,20 +1,22 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, LayoutDashboard, LogOut, Menu, ShieldCheck, UserRound, X } from 'lucide-react'
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Activity, LayoutDashboard, LogOut, Menu, ShieldCheck, UserRound, Users, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { onAuthStateChanged } from 'firebase/auth'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, isFirebaseConfigured } from './firebase/config'
 import { logout } from './services/auth'
-import { createEmergencyDemoAlert, getRecentEmergencyAlerts, recordDashboardAlertDelivery, setWorkerApproval, updateShift, watchBand, watchEmergencyAlertChildren, watchUsers } from './services/database'
+import { assignWorkerSupervisor, ensureRequestedWorkerProfiles, getRecentEmergencyAlerts, recordDashboardAlertDelivery, setWorkerApproval, updateShift, watchBand, watchEmergencyAlertChildren, watchSupervisorAssignments, watchUsers, watchWorkerAlerts, watchWorkerDirectory, watchWorkerSafetyHistory } from './services/database'
 import { playEmergencyTone, primeEmergencyAudio } from './services/emergencySound'
 import { playEmergencyAnnouncement, preloadEmergencyVoices, sarvamLanguageCode } from './services/sarvamEmergencySpeech'
 import { calculateDashboardLatency } from './services/alertTiming'
+import { appendBandSensorSample } from './services/r2Detection'
 import ProtectedRoute from './components/ProtectedRoute'
 import Loading from './components/Loading'
 import AdminDashboard from './pages/AdminDashboard'
 import WorkerDashboard from './pages/WorkerDashboard'
-import { LoginPage, PendingPage, RegisterPage, WorkerRegisterPage } from './pages/AuthPages'
+import SupervisorDashboard from './pages/SupervisorDashboard'
+import { LoginPage, PendingPage } from './pages/AuthPages'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import VoiceButton from './components/VoiceButton'
 import SarvamTtsSettings from './components/SarvamTtsSettings'
@@ -24,6 +26,7 @@ function Shell({ profile, children, onLogout }) {
   const [open, setOpen] = useState(false)
   const [emergencyVoiceStatus, setEmergencyVoiceStatus] = useState('')
   const isAdmin = profile?.role === 'admin'
+  const isSupervisor = profile?.role === 'supervisor'
   useEffect(() => {
     const unlock = () => {
       primeEmergencyAudio()
@@ -41,8 +44,11 @@ function Shell({ profile, children, onLogout }) {
       .then(result => { if (active) setEmergencyVoiceStatus(result.ready === result.total ? t('Emergency voice ready') : t('Emergency voice will use the beep if unavailable')) })
     return () => { active = false }
   }, [i18n.resolvedLanguage, profile?.uid, t])
-  const links = isAdmin ? [['/admin', 'Overview', LayoutDashboard]] : [['/worker', 'My safety', Activity]]
-  return <div className="app-shell"><aside className={`sidebar ${open ? 'sidebar-open' : ''}`}><div className="brand"><span className="brand-icon"><ShieldCheck/></span><span>Night Shift<span className="brand-light">Safety Band</span></span><button className="icon-button mobile-close" onClick={() => setOpen(false)} aria-label={t('Close menu')}><X/></button></div><div className="workspace-label">{t('WORKSPACE')}</div><nav aria-label={t('Main navigation')}>{links.map(([to, label, Icon]) => <NavLink key={to} to={to} onClick={() => setOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={18}/>{t(label)}</NavLink>)}</nav><div className="sidebar-bottom"><div className="user-mini"><span className="avatar mini-avatar"><UserRound/></span><span><strong>{profile?.name || profile?.email}</strong><small>{t(isAdmin ? 'Administrator' : 'Worker')}</small></span></div><button className="logout-button" onClick={onLogout}><LogOut size={16}/> {t('Sign out')}</button></div></aside>{open && <button className="scrim" onClick={() => setOpen(false)} aria-label={t('Close navigation')}/>}<main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={() => setOpen(true)} aria-label={t('Open menu')}><Menu/></button><div className="topbar-heading"><span className="topbar-title">{t('Safety workspace')}</span><span className="topbar-subtitle">{t('Night shift operations')}</span></div><LanguageSwitcher/><details className="settings-menu"><summary>{t('Settings')}</summary><button type="button" onClick={() => window.dispatchEvent(new Event('nssb:replay-onboarding'))}>{t('Replay onboarding')}</button><TtsSettings t={t} i18n={i18n} emergencyVoiceStatus={emergencyVoiceStatus}/></details><div className="topbar-user"><span className="avatar mini-avatar"><UserRound/></span><span>{profile?.name || t('Account')}</span></div></header><div className="page-content">{children}</div></main></div>
+  const links = isAdmin ? [['/admin', 'Overview', LayoutDashboard]]
+    : isSupervisor ? [['/supervisor', 'Supervisor console', Users]]
+      : [['/worker', 'My safety', Activity]]
+  const roleLabel = isAdmin ? 'Administrator' : isSupervisor ? 'Supervisor' : 'Worker'
+  return <div className="app-shell"><aside className={`sidebar ${open ? 'sidebar-open' : ''}`}><div className="brand"><span className="brand-icon"><ShieldCheck/></span><span>Night Shift<span className="brand-light">Safety Band</span></span><button className="icon-button mobile-close" onClick={() => setOpen(false)} aria-label={t('Close menu')}><X/></button></div><div className="workspace-label">{t('WORKSPACE')}</div><nav aria-label={t('Main navigation')}>{links.map(([to, label, Icon]) => <NavLink key={to} to={to} onClick={() => setOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={18}/>{t(label)}</NavLink>)}</nav><div className="sidebar-bottom"><div className="user-mini"><span className="avatar mini-avatar"><UserRound/></span><span><strong>{profile?.name || profile?.email}</strong><small>{t(roleLabel)}</small></span></div><button className="logout-button" onClick={onLogout}><LogOut size={16}/> {t('Sign out')}</button></div></aside>{open && <button className="scrim" onClick={() => setOpen(false)} aria-label={t('Close navigation')}/>}<main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={() => setOpen(true)} aria-label={t('Open menu')}><Menu/></button><div className="topbar-heading"><span className="topbar-title">{t('Safety workspace')}</span><span className="topbar-subtitle">{t('Night shift operations')}</span></div><LanguageSwitcher/><details className="settings-menu"><summary>{t('Settings')}</summary><button type="button" onClick={() => window.dispatchEvent(new Event('nssb:replay-onboarding'))}>{t('Replay onboarding')}</button><TtsSettings t={t} i18n={i18n} emergencyVoiceStatus={emergencyVoiceStatus}/></details><div className="topbar-user"><span className="avatar mini-avatar"><UserRound/></span><span>{profile?.name || t('Account')}</span></div></header><div className="page-content">{children}</div></main></div>
 }
 
 function TtsSettings({ t, i18n, emergencyVoiceStatus }) {
@@ -66,7 +72,12 @@ export default function App() {
   const [sessionStatus, setSessionStatus] = useState('checking'), [loading, setLoading] = useState(true)
   const [accessNotice, setAccessNotice] = useState(''), [accessPortal, setAccessPortal] = useState('worker')
   const [users, setUsers] = useState({}), [usersError, setUsersError] = useState('')
+  const [workerDirectory, setWorkerDirectory] = useState({})
+  const [supervisorAssignments, setSupervisorAssignments] = useState({})
   const [band, setBand] = useState(null), [bandTime, setBandTime] = useState(null), [bandError, setBandError] = useState('')
+  const [bandSamples, setBandSamples] = useState([])
+  const [workerHistory, setWorkerHistory] = useState([]), [workerHistoryError, setWorkerHistoryError] = useState('')
+  const [workerAlerts, setWorkerAlerts] = useState([]), [workerAlertsError, setWorkerAlertsError] = useState('')
   const [emergencyAlerts, setEmergencyAlerts] = useState([]), [emergencyAlertsError, setEmergencyAlertsError] = useState('')
   const [serverTimeOffset, setServerTimeOffset] = useState(0)
   const serverTimeOffsetRef = useRef(null)
@@ -75,7 +86,7 @@ export default function App() {
   useEffect(() => {
     if (!isFirebaseConfigured) { setLoading(false); return undefined }
     return onAuthStateChanged(auth, current => {
-      if (current && window.location.pathname === '/register/worker') {
+      if (current && sessionStorage.getItem('nssb-registration-in-progress') === 'true') {
         setUser(null); setProfile(null); setAdminVerified(false)
         setSessionStatus('signed-out'); setLoading(false)
         return
@@ -97,16 +108,18 @@ export default function App() {
       if (!profileReady || !adminReady || denied) return
       const role = typeof profileValue?.role === 'string' ? profileValue.role.trim().toLowerCase() : ''
       const normalizedProfile = profileValue ? { ...profileValue, role } : null
-      setProfile(normalizedProfile); setLoading(false)
+      setProfile(normalizedProfile ? { ...normalizedProfile, uid: user.uid } : null); setLoading(false)
       const isAdmin = role === 'admin'
       const isWorker = role === 'worker' && !adminValue
-      const portal = role === 'admin' || adminValue ? 'admin' : 'worker'
-      if (!isAdmin && !isWorker) return deny('Your account role could not be verified in Firebase. Contact your administrator.', portal)
+      const isSupervisor = role === 'supervisor' && !adminValue
+      const portal = role === 'admin' || adminValue ? 'admin' : role === 'supervisor' ? 'supervisor' : 'worker'
+      if (!isAdmin && !isWorker && !isSupervisor) return deny('Your account role could not be verified in Firebase. Contact your administrator.', portal)
       const approvalStatus = typeof profileValue.approvalStatus === 'string'
         ? profileValue.approvalStatus.trim().toLowerCase()
         : profileValue.approved === true ? 'approved' : 'pending'
+      if (approvalStatus === 'suspended') return deny(`Your ${role} account has been suspended. Contact an administrator for help.`, portal)
       if (approvalStatus !== 'approved') {
-        const accountType = role === 'admin' ? 'admin' : 'worker'
+        const accountType = role === 'admin' ? 'admin' : role === 'supervisor' ? 'supervisor' : 'worker'
         if (approvalStatus === 'rejected') return deny(`Your ${accountType} registration was rejected. Contact your administrator for help.`, accountType)
         return deny(`Your ${accountType} registration is awaiting administrator approval.`, accountType)
       }
@@ -126,10 +139,58 @@ export default function App() {
   }, [user, loading, sessionStatus, profile?.role, adminVerified])
 
   useEffect(() => {
-    setBand(null); setBandTime(null); setBandError('')
+    setWorkerDirectory({})
+    if (!user || loading || sessionStatus !== 'approved' || profile?.role !== 'admin' || !adminVerified) return undefined
+    return watchWorkerDirectory(setWorkerDirectory, error => setUsersError(error.message || 'Could not load worker directory profiles.'))
+  }, [user, loading, sessionStatus, profile?.role, adminVerified])
+
+  useEffect(() => {
+    const supervisorUids = Object.entries(users)
+      .filter(([, item]) => item?.role === 'supervisor' && (item.approvalStatus === 'approved' || item.approved === true))
+      .map(([uid]) => uid)
+    if (!user || loading || sessionStatus !== 'approved' || profile?.role !== 'admin' || !adminVerified) {
+      setSupervisorAssignments({})
+      return undefined
+    }
+    return watchSupervisorAssignments(supervisorUids, setSupervisorAssignments, error => setUsersError(error.message || 'Could not load Supervisor assignments.'))
+  }, [user, loading, sessionStatus, profile?.role, adminVerified, users])
+
+  useEffect(() => {
+    setBand(null); setBandTime(null); setBandError(''); setBandSamples([])
+    setWorkerHistory([]); setWorkerHistoryError('')
+    setWorkerAlerts([]); setWorkerAlertsError('')
     if (!user || loading || sessionStatus !== 'approved') return undefined
-    return watchBand(value => { setBand(value); setBandTime(value ? new Date() : null); setBandError('') }, error => { setBandError(error.message || 'Could not read band feed.'); setBand(null) })
-  }, [user, loading, sessionStatus])
+    if (profile?.role === 'admin' && adminVerified) {
+      return watchBand(value => {
+        const receivedAt = Date.now()
+        setBand(value); setBandTime(value ? new Date(receivedAt) : null); setBandError('')
+        setBandSamples(current => appendBandSensorSample(current, value, receivedAt))
+      }, error => { setBandError(error.message || 'Could not read band feed.'); setBand(null) })
+    }
+    if (profile?.role !== 'worker') return undefined
+    const stopBand = watchBand(value => {
+      const receivedAt = Number(value?.updatedAt)
+      setBand(value)
+      setBandTime(Number.isFinite(receivedAt) && receivedAt > 0 ? new Date(receivedAt) : value ? new Date() : null)
+      setBandError('')
+    }, error => {
+      console.error('[NSSB] Worker safety_band listener failed', { code: error?.code || 'unknown' })
+      setBandError(error.message || 'Could not read your worker band data.')
+      setBand(null)
+      setBandTime(null)
+    })
+    const stopHistory = watchWorkerSafetyHistory(user.uid, value => {
+      setWorkerHistory(value)
+      setWorkerHistoryError('')
+    }, error => {
+      setWorkerHistoryError(error.message || 'Could not read your safety history.')
+    })
+    const stopAlerts = watchWorkerAlerts(user.uid, value => {
+      setWorkerAlerts(value)
+      setWorkerAlertsError('')
+    }, error => setWorkerAlertsError(error.message || 'Could not read your alert history.'))
+    return () => { stopBand(); stopHistory(); stopAlerts() }
+  }, [user, loading, sessionStatus, profile?.role, adminVerified])
 
   useEffect(() => {
     if (!user || loading || sessionStatus !== 'approved' || profile?.role !== 'admin' || !adminVerified) return undefined
@@ -194,26 +255,37 @@ export default function App() {
 
   async function signOut() { await logout(); navigate('/login', { replace: true }) }
   if (!isFirebaseConfigured) return <div className="config-screen"><div className="config-card"><span className="brand-icon"><ShieldCheck/></span><p className="eyebrow">{t('SETUP REQUIRED')}</p><h1>{t('Firebase not connected')}</h1><p>{t('Add your Firebase project configuration to')} <code>.env</code> {t('to enable authentication, worker profiles and live band data.')}</p><p>{t('Copy .env.example to .env, fill in the existing Firebase Web App values, then restart the dev server.')}</p></div></div>
-  const authFormRoute = ['/login', '/login/admin', '/login/worker', '/register', '/register/worker'].includes(location.pathname)
+  const authFormRoute = ['/login', '/login/admin', '/login/worker', '/login/supervisor', '/register', '/register/worker', '/register/supervisor', '/register/admin'].includes(location.pathname)
   if (loading && !authFormRoute) return <Loading label={t('Connecting to your workspace…')}/>
-  const selectedPortal = location.pathname === '/login/admin' ? 'admin' : location.pathname === '/login/worker' ? 'worker' : null
-  const currentRoleMatchesPortal = !selectedPortal || (selectedPortal === 'admin'
-    ? profile?.role === 'admin' && adminVerified
-    : profile?.role === 'worker' && !adminVerified)
-  if (user && sessionStatus === 'approved' && authFormRoute && location.pathname !== '/register' && currentRoleMatchesPortal) {
-    return <Navigate to={profile?.role === 'admin' ? '/admin' : '/worker'} replace/>
+  const selectedPortal = location.pathname === '/login/admin' ? 'admin'
+    : location.pathname === '/login/supervisor' ? 'supervisor'
+      : location.pathname === '/login/worker' ? 'worker' : null
+  const authenticatedRole = ['worker', 'supervisor', 'admin'].includes(profile?.role) ? profile.role : null
+  const currentRoleMatchesPortal = !selectedPortal || authenticatedRole === selectedPortal
+  if (user && sessionStatus === 'approved' && authFormRoute && location.pathname !== '/register' && authenticatedRole && currentRoleMatchesPortal) {
+    return <Navigate to={authenticatedRole === 'admin' ? '/admin' : authenticatedRole === 'supervisor' ? '/supervisor' : '/worker'} replace/>
   }
   const notice = location.state?.notice || accessNotice
   return <Routes>
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/login/admin" element={<LoginPage portal="admin" notice={notice}/>}/>
     <Route path="/login/worker" element={<LoginPage portal="worker" notice={notice}/>}/>
-    <Route path="/register" element={<RegisterPage/>}/>
-    <Route path="/register/worker" element={<WorkerRegisterPage/>}/>
-    <Route path="/pending" element={location.state?.status === 'pending' || (!user && notice.toLowerCase().includes('awaiting')) ? <PendingPage status="pending" accountType={location.state?.accountType || accessPortal}/> : <Navigate to={accessPortal === 'admin' ? '/login/admin' : '/login/worker'} replace state={{ notice: notice || 'Sign in with your account to check its status.' }}/>} />
-    <Route path="/rejected" element={location.state?.status === 'rejected' || (!user && notice.toLowerCase().includes('rejected')) ? <PendingPage status="rejected" accountType={location.state?.accountType || accessPortal}/> : <Navigate to={accessPortal === 'admin' ? '/login/admin' : '/login/worker'} replace state={{ notice: 'Sign in to check your account status.' }}/>} />
-    <Route path="/admin" element={<ProtectedRoute user={user} profile={profile} adminVerified={adminVerified} loading={loading} sessionStatus={sessionStatus} role="admin" accessNotice={accessNotice}><Shell profile={profile} onLogout={signOut}><AdminDashboard users={users} usersError={usersError} band={band} firebaseReady={isFirebaseConfigured} bandError={bandError} emergencyAlerts={emergencyAlerts} emergencyAlertsError={emergencyAlertsError} serverTimeOffset={serverTimeOffset} onDemoAlert={createEmergencyDemoAlert} onApproval={(uid, status) => setWorkerApproval(uid, status, user.uid)} onShift={updateShift}/></Shell></ProtectedRoute>}/>
-    <Route path="/worker" element={<ProtectedRoute user={user} profile={profile} adminVerified={adminVerified} loading={loading} sessionStatus={sessionStatus} role="worker" accessNotice={accessNotice}><Shell profile={profile} onLogout={signOut}><WorkerDashboard profile={profile} band={band} firebaseReady={isFirebaseConfigured} bandError={bandError} bandTime={bandTime}/></Shell></ProtectedRoute>}/>
-    <Route path="*" element={<Navigate to={user && sessionStatus === 'approved' ? (profile?.role === 'admin' ? '/admin' : '/worker') : accessPortal === 'admin' && accessNotice ? '/login/admin' : '/login'} replace state={{ notice: accessNotice }}/>} />
+    <Route path="/login/supervisor" element={<LoginPage portal="supervisor" notice={notice}/>}/>
+    <Route path="/register" element={<LoginPage mode="register"/>}/>
+    <Route path="/register/worker" element={<LoginPage mode="register" portal="worker"/>}/>
+    <Route path="/register/supervisor" element={<LoginPage mode="register" portal="supervisor"/>}/>
+    <Route path="/register/admin" element={<LoginPage mode="register" portal="admin"/>}/>
+    <Route path="/pending" element={location.state?.status === 'pending' || (!user && notice.toLowerCase().includes('awaiting')) ? <PendingPage status="pending" accountType={location.state?.accountType || accessPortal}/> : <Navigate to={accessPortal === 'admin' ? '/login/admin' : accessPortal === 'supervisor' ? '/login/supervisor' : '/login/worker'} replace state={{ notice: notice || 'Sign in with your account to check its status.' }}/>} />
+    <Route path="/rejected" element={location.state?.status === 'rejected' || (!user && notice.toLowerCase().includes('rejected')) ? <PendingPage status="rejected" accountType={location.state?.accountType || accessPortal}/> : <Navigate to={accessPortal === 'admin' ? '/login/admin' : accessPortal === 'supervisor' ? '/login/supervisor' : '/login/worker'} replace state={{ notice: 'Sign in to check your account status.' }}/>} />
+    <Route path="/admin" element={<ProtectedRoute user={user} profile={profile} adminVerified={adminVerified} loading={loading} sessionStatus={sessionStatus} role="admin" accessNotice={accessNotice}><Shell profile={profile} onLogout={signOut}><AdminDashboard users={users} workerDirectory={workerDirectory} supervisorAssignments={supervisorAssignments} usersError={usersError} band={band} bandSamples={bandSamples} firebaseReady={isFirebaseConfigured} bandError={bandError} emergencyAlerts={emergencyAlerts} emergencyAlertsError={emergencyAlertsError} onApproval={(uid, status, profileOnly) => setWorkerApproval(uid, status, user.uid, profileOnly)} onAssignSupervisor={assignWorkerSupervisor} onProvisionWorkerProfiles={() => ensureRequestedWorkerProfiles('ashwini01@gmail.com', user.uid)} onShift={updateShift}/></Shell></ProtectedRoute>}/>
+    <Route path="/worker" element={<ProtectedRoute user={user} profile={profile} adminVerified={adminVerified} loading={loading} sessionStatus={sessionStatus} role="worker" accessNotice={accessNotice}><Shell profile={profile} onLogout={signOut}><WorkerDashboard profile={profile} band={band} history={workerHistory} historyError={workerHistoryError} alerts={workerAlerts} alertsError={workerAlertsError} firebaseReady={isFirebaseConfigured} bandError={bandError} bandTime={bandTime}/></Shell></ProtectedRoute>}/>
+    <Route path="/supervisor" element={<ProtectedRoute user={user} profile={profile} adminVerified={adminVerified} loading={loading} sessionStatus={sessionStatus} role="supervisor" accessNotice={accessNotice}><Shell profile={profile} onLogout={signOut}><SupervisorDashboard supervisorUid={user?.uid} supervisorEmail={user?.email || ''}/></Shell></ProtectedRoute>}/>
+    <Route path="/supervisor/workers/:workerUid" element={<ProtectedRoute user={user} profile={profile} adminVerified={adminVerified} loading={loading} sessionStatus={sessionStatus} role="supervisor" accessNotice={accessNotice}><Shell profile={profile} onLogout={signOut}><SupervisorWorkerPage supervisorUid={user?.uid} supervisorEmail={user?.email || ''}/></Shell></ProtectedRoute>}/>
+    <Route path="*" element={<Navigate to={user && sessionStatus === 'approved' ? (profile?.role === 'admin' ? '/admin' : profile?.role === 'supervisor' ? '/supervisor' : '/worker') : accessPortal === 'admin' && accessNotice ? '/login/admin' : accessPortal === 'supervisor' && accessNotice ? '/login/supervisor' : '/login'} replace state={{ notice: accessNotice }}/>} />
   </Routes>
+}
+
+function SupervisorWorkerPage({ supervisorUid, supervisorEmail }) {
+  const { workerUid } = useParams()
+  return <SupervisorDashboard supervisorUid={supervisorUid} supervisorEmail={supervisorEmail} workerUid={workerUid}/>
 }

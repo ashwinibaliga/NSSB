@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const steps = [
-  ['Welcome to NSSB', 'NSSB helps night-shift workers and administrators review the connected safety band data. Sign in or register as a Worker to begin.'],
   ['Connect your safety band', 'The ESP32 band sends its real sensor readings to the existing Firebase safety band feed. This app does not create sample sensor readings.'],
   ['Understand the dashboard', 'Review heart rate, movement, band wear and connection status. Readings appear only when the connected band sends them.'],
   ['SOS and emergency alerts', 'The dashboard displays SOS, fall and heart-rate alerts received from the band. Follow your workplace emergency process when an alert appears.'],
@@ -35,7 +34,6 @@ export default function Onboarding() {
       <p id="onboarding-description">{t(description)}</p>
       <div className="onboarding-progress" aria-hidden="true">{steps.map((_, index) => <span key={index} className={index === step ? 'is-current' : index < step ? 'is-complete' : ''}/>)}</div>
       <div className="onboarding-actions">
-        <button type="button" className="button secondary" onClick={finish}>{t('Skip')}</button>
         <div>
           {step > 0 && <button type="button" className="button secondary" onClick={() => setStep(current => current - 1)}>{t('Back')}</button>}
           {step < steps.length - 1

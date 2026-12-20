@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Volume2, RotateCcw, Square } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { auth } from '../firebase/config'
+import { connectSpeechOutput } from '../services/speechAudio'
 
 const samples = [
   { code: 'te-IN', label: 'Telugu', lang: 'te', text: 'నమస్కారం. ఇది నైట్ షిఫ్ట్ సేఫ్టీ బ్యాండ్ వాయిస్ పరీక్ష.' },
@@ -12,6 +13,7 @@ const samples = [
 export default function SarvamTtsSettings() {
   const { t } = useTranslation()
   const audioRef = useRef(null)
+  const audioContextRef = useRef(null)
   const urlsRef = useRef(new Map())
   const controllerRef = useRef(null)
   const [busy, setBusy] = useState('')
@@ -34,10 +36,27 @@ export default function SarvamTtsSettings() {
   async function playAudio(url, language) {
     stopAudio()
     const audio = new Audio(url)
+    audio.volume = 1.0
     audioRef.current = audio
     audio.onended = () => { if (audioRef.current === audio) { audioRef.current = null; setPlaying('') } }
     audio.onerror = () => { if (audioRef.current === audio) { audioRef.current = null; setPlaying(''); setError(t('Audio playback failed. Please replay the sample.')) } }
     try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext
+      if (AudioContextClass) {
+        let mediaSource = null
+        try {
+          audioContextRef.current ||= new AudioContextClass()
+          const context = audioContextRef.current
+          if (context.state !== 'running') await context.resume()
+          if (context.state === 'running') {
+            mediaSource = context.createMediaElementSource(audio)
+            connectSpeechOutput(context, mediaSource)
+          }
+        } catch (error) {
+          if (mediaSource) mediaSource.connect(audioContextRef.current.destination)
+          console.warn('Enhanced speech playback is unavailable:', error?.name || 'AudioProcessingError')
+        }
+      }
       await audio.play()
       setPlaying(language)
       setLastLanguage(language)
@@ -92,6 +111,7 @@ export default function SarvamTtsSettings() {
     controllerRef.current?.abort()
     audioRef.current?.pause()
     urlsRef.current.forEach(url => URL.revokeObjectURL(url))
+    audioContextRef.current?.close()
   }, [])
 
   return <section className="sarvam-tts-settings" aria-labelledby="sarvam-tts-title">

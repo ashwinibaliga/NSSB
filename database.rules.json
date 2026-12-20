@@ -9,26 +9,76 @@
       }
     },
     "users": {
+      ".indexOn": ["workerId"],
       ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
-        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || (auth.uid === $uid && !data.exists() && newData.child('approvalStatus').val() === 'pending' && newData.child('approved').val() === false && newData.hasChildren(['name', 'email', 'role', 'requestedRole', 'approvalStatus', 'approved', 'registeredAt'])))",
+        ".write": "auth != null && ((root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)))) || (auth.uid === $uid && !data.exists() && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('email').val() === auth.token.email && newData.child('approvalStatus').val() === 'pending' && newData.child('approved').val() === false && newData.child('requestedRole').val() === newData.child('role').val() && ((newData.child('role').val() === 'worker' && newData.child('age').isNumber() && newData.child('age').val() >= 1 && newData.child('age').val() <= 120 && newData.child('supervisorCode').isString() && newData.child('supervisorUid').isString() && root.child('supervisorCodes').child(newData.child('supervisorCode').val()).child('supervisorUid').val() === newData.child('supervisorUid').val() && root.child('supervisorProfiles').child(newData.child('supervisorUid').val()).child('joiningCode').val() === newData.child('supervisorCode').val() && root.child('users').child(newData.child('supervisorUid').val()).child('role').val() === 'supervisor' && (root.child('users').child(newData.child('supervisorUid').val()).child('approvalStatus').val() === 'approved' || (!root.child('users').child(newData.child('supervisorUid').val()).child('approvalStatus').exists() && root.child('users').child(newData.child('supervisorUid').val()).child('approved').val() === true))) || newData.child('role').val() === 'supervisor' || newData.child('role').val() === 'admin')))",
         ".validate": "newData.hasChildren(['email', 'role'])",
+        "name": {
+          ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && root.child('supervisorAssignments').child(auth.uid).child($uid).val() === true && root.child('users').child($uid).child('role').val() === 'worker'",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "workerId": {
+          ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && root.child('supervisorAssignments').child(auth.uid).child($uid).val() === true && root.child('users').child($uid).child('role').val() === 'worker'",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.parent().child('role').val() === 'worker'"
+        },
         "role": {
-          ".validate": "newData.val() === 'worker' || (newData.val() === 'admin' && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || (auth.uid === $uid && !data.parent().exists() && newData.parent().child('approvalStatus').val() === 'pending')))"
+          ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && root.child('supervisorAssignments').child(auth.uid).child($uid).val() === true && root.child('users').child($uid).child('role').val() === 'worker'",
+          ".validate": "newData.val() === 'worker' || ((newData.val() === 'admin' || newData.val() === 'supervisor') && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || ((newData.val() === 'admin' || newData.val() === 'supervisor') && auth.uid === $uid && !data.parent().exists() && newData.parent().child('approvalStatus').val() === 'pending')))"
         },
         "requestedRole": {
-          ".validate": "newData.val() === 'worker' || newData.val() === 'admin'"
+          ".validate": "newData.val() === 'worker' || ((newData.val() === 'admin' || newData.val() === 'supervisor') && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || ((newData.val() === 'admin' || newData.val() === 'supervisor') && auth.uid === $uid && !data.parent().exists() && newData.parent().child('approvalStatus').val() === 'pending')))"
+        },
+        "email": {
+          ".validate": "newData.isString()"
+        },
+        "age": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 120"
+        },
+        "registeredAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "supervisorUid": {
+          ".validate": "newData.isString() && newData.parent().child('role').val() === 'worker'"
+        },
+        "supervisorCode": {
+          ".validate": "newData.isString() && newData.parent().child('role').val() === 'worker' && ((data.exists() && data.val() === newData.val()) || (root.child('supervisorCodes').child(newData.val()).child('supervisorUid').val() === newData.parent().child('supervisorUid').val() && root.child('supervisorProfiles').child(newData.parent().child('supervisorUid').val()).child('joiningCode').val() === newData.val() && (root.child('users').child(newData.parent().child('supervisorUid').val()).child('approvalStatus').val() === 'approved' || (!root.child('users').child(newData.parent().child('supervisorUid').val()).child('approvalStatus').exists() && root.child('users').child(newData.parent().child('supervisorUid').val()).child('approved').val() === true))))"
         },
         "approvalStatus": {
-          ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected'"
+          ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && root.child('supervisorAssignments').child(auth.uid).child($uid).val() === true && root.child('users').child($uid).child('role').val() === 'worker'",
+          ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected' || newData.val() === 'suspended'"
         },
         "approved": {
+          ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && root.child('supervisorAssignments').child(auth.uid).child($uid).val() === true && root.child('users').child($uid).child('role').val() === 'worker'",
           ".validate": "newData.isBoolean()"
         },
         "$other": {
-          ".validate": true
+          ".validate": "root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)))"
         }
+      }
+    },
+    "workerDirectory": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+      ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+      "$uid": {
+        ".read": "auth != null && ((root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)))) || (root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' && root.child('supervisorAssignments').child(auth.uid).child($uid).val() === true))",
+        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+        ".validate": "newData.hasChildren(['name', 'workerId', 'role', 'approvalStatus', 'approved', 'profileOnly', 'createdAt']) && newData.child('role').val() === 'worker' && newData.child('profileOnly').val() === true",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
+        "workerId": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
+        "role": { ".validate": "newData.val() === 'worker'" },
+        "approvalStatus": { ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected' || newData.val() === 'suspended'" },
+        "approved": { ".validate": "newData.isBoolean()" },
+        "profileOnly": { ".validate": "newData.val() === true" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "supervisorUid": { ".validate": "newData.isString()" },
+        "approvedAt": { ".validate": "newData.isNumber()" },
+        "approvedBy": { ".validate": "newData.isString()" },
+        "suspendedAt": { ".validate": "newData.isNumber()" },
+        "suspendedBy": { ".validate": "newData.isString()" },
+        "rejectedAt": { ".validate": "newData.isNumber()" },
+        "rejectedBy": { ".validate": "newData.isString()" }
       }
     },
     "workerCredentials": {
@@ -42,8 +92,72 @@
       }
     },
     "safety_band": {
-      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || (root.child('users').child(auth.uid).child('role').val() === 'worker' && root.child('users').child(auth.uid).child('accountStatus').val() === 'active' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || root.child('users').child(auth.uid).child('approved').val() === true)))",
+      ".read": "auth != null && ((root.child('admins').child(auth.uid).val() === true) || ((root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'worker' || (root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('supervisorAssignments').child(auth.uid).exists()))))",
       ".write": "auth != null && auth.uid === 'REPLACE_WITH_EXISTING_ESP32_FIREBASE_AUTH_UID'"
+    },
+    "supervisorAssignments": {
+      "$supervisorUid": {
+        ".read": "auth != null && ((auth.uid === $supervisorUid && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+        "$workerUid": {
+          ".write": "auth != null && ((root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)))) || (auth.uid === $workerUid && newData.val() === true && root.child('users').child(auth.uid).child('role').val() === 'worker' && root.child('users').child(auth.uid).child('supervisorUid').val() === $supervisorUid && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'pending' || root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved')))",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "supervisorProfiles": {
+      "$supervisorUid": {
+        ".read": "auth != null && ((auth.uid === $supervisorUid && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'pending' || root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+        "joiningCode": {
+          ".write": "auth != null && auth.uid === $supervisorUid && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'pending' || root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && newData.isString() && root.child('supervisorCodes').child(newData.val()).child('supervisorUid').val() === auth.uid",
+          ".validate": "newData.isString()"
+        }
+      }
+    },
+    "supervisorCodes": {
+      ".read": false,
+      "$code": {
+        ".read": "auth != null && data.exists() && (auth.uid === data.child('supervisorUid').val() || (root.child('users').child(data.child('supervisorUid').val()).child('role').val() === 'supervisor' && (root.child('users').child(data.child('supervisorUid').val()).child('approvalStatus').val() === 'approved' || (!root.child('users').child(data.child('supervisorUid').val()).child('approvalStatus').exists() && root.child('users').child(data.child('supervisorUid').val()).child('approved').val() === true)) && root.child('supervisorProfiles').child(data.child('supervisorUid').val()).child('joiningCode').val() === $code))",
+        ".write": "auth != null && ((newData.exists() && !data.exists() && newData.child('supervisorUid').val() === auth.uid && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'pending' || root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && (!root.child('supervisorProfiles').child(auth.uid).child('joiningCode').exists() || !root.child('supervisorCodes').child(root.child('supervisorProfiles').child(auth.uid).child('joiningCode').val()).exists())) || (!newData.exists() && data.child('supervisorUid').val() === auth.uid && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'pending' || root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))))",
+        ".validate": "newData.hasChildren(['supervisorUid']) && newData.child('supervisorUid').val() === auth.uid"
+      }
+    },
+    "registrationLocks": {
+      ".read": false,
+      ".write": false
+    },
+    "workerSensors": {
+      "$workerUid": {
+        ".read": "auth != null && ((auth.uid === $workerUid && root.child('users').child(auth.uid).child('role').val() === 'worker' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || (root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && root.child('supervisorAssignments').child(auth.uid).child($workerUid).val() === true && root.child('users').child($workerUid).child('role').val() === 'worker'))",
+        ".write": false
+      }
+    },
+    "workerAlerts": {
+      "$workerUid": {
+        ".read": "auth != null && ((auth.uid === $workerUid && root.child('users').child(auth.uid).child('role').val() === 'worker' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || (root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && root.child('supervisorAssignments').child(auth.uid).child($workerUid).val() === true && root.child('users').child($workerUid).child('role').val() === 'worker'))",
+        ".write": false
+      }
+    },
+    "workerSafetyHistory": {
+      "$workerUid": {
+        ".read": "auth != null && ((auth.uid === $workerUid && root.child('users').child(auth.uid).child('role').val() === 'worker' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('role').val() === 'admin' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true))) || (root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && root.child('supervisorAssignments').child(auth.uid).child($workerUid).val() === true && root.child('users').child($workerUid).child('role').val() === 'worker'))",
+        ".write": false,
+        "baseline": {
+          ".write": "auth != null && !data.exists() && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && (root.child('users').child(auth.uid).child('approvalStatus').val() === 'approved' || (!root.child('users').child(auth.uid).child('approvalStatus').exists() && root.child('users').child(auth.uid).child('approved').val() === true)) && root.child('supervisorAssignments').child(auth.uid).child($workerUid).val() === true && root.child('users').child($workerUid).child('role').val() === 'worker' && root.child('users').child($workerUid).child('workerId').val() === 'NSSB-LZK7NLJ4TMYONOGMJJM9JTB8FRI1' && (root.child('users').child($workerUid).child('approvalStatus').val() === 'approved' || (!root.child('users').child($workerUid).child('approvalStatus').exists() && root.child('users').child($workerUid).child('approved').val() === true))",
+          ".validate": "newData.hasChildren(['workerId', 'dataSource', 'initialCounts', 'createdAt', 'version']) && newData.child('workerId').val() === 'NSSB-LZK7NLJ4TMYONOGMJJM9JTB8FRI1' && newData.child('dataSource').val() === 'BASELINE' && newData.child('version').val() === 1 && newData.child('createdAt').isNumber() && newData.child('initialCounts').child('FALL_DETECTED').val() === 45 && newData.child('initialCounts').child('NORMAL_ACTIVITY').val() === 50 && newData.child('initialCounts').child('ALERT_CANCELLED').val() === 5",
+          "workerId": { ".validate": "newData.val() === 'NSSB-LZK7NLJ4TMYONOGMJJM9JTB8FRI1'" },
+          "dataSource": { ".validate": "newData.val() === 'BASELINE'" },
+          "version": { ".validate": "newData.val() === 1" },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "initialCounts": {
+            ".validate": "newData.hasChildren(['FALL_DETECTED', 'NORMAL_ACTIVITY', 'ALERT_CANCELLED'])",
+            "FALL_DETECTED": { ".validate": "newData.val() === 45" },
+            "NORMAL_ACTIVITY": { ".validate": "newData.val() === 50" },
+            "ALERT_CANCELLED": { ".validate": "newData.val() === 5" },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        }
+      }
     },
     "emergencyAlerts": {
       ".indexOn": [

@@ -1,3 +1,5 @@
+import { connectSpeechOutput, speechNormalizationGain } from './speechAudio'
+
 const MODEL_BASE = 'https://huggingface.co/Oomni/mithi-tiny/resolve/b56ed156bbcbd059bc70985542c01c16ed1d06ef/'
 const SAMPLE_RATE = 24000
 
@@ -93,7 +95,7 @@ async function playSamples(samples) {
   buffer.copyToChannel(samples, 0)
   const source = audioContext.createBufferSource()
   source.buffer = buffer
-  source.connect(audioContext.destination)
+  connectSpeechOutput(audioContext, source, speechNormalizationGain(buffer))
   activeSource = source
   return new Promise((resolve, reject) => {
     source.onended = () => { if (activeSource === source) activeSource = null; resolve() }

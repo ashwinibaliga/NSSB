@@ -1,3 +1,5 @@
+import { connectSpeechOutput, speechNormalizationGain } from './speechAudio'
+
 let audioContext = null
 const beepEvents = new Map()
 const voiceEvents = new Map()
@@ -67,7 +69,7 @@ export async function playEmergencyAudio(audioBytes, eventKey) {
     const buffer = await context.decodeAudioData(copy)
     const source = context.createBufferSource()
     source.buffer = buffer
-    source.connect(context.destination)
+    connectSpeechOutput(context, source, speechNormalizationGain(buffer))
     // Follow the immediate three-tone alert, without waiting for speech synthesis.
     source.start(context.currentTime + 0.64)
     return true
