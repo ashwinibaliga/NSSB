@@ -1,141 +1,218 @@
-<<<<<<< HEAD
 # Night Shift Safety Band
 
-Responsive React/Vite safety dashboard using the existing Firebase Authentication and Realtime Database project. It keeps the ESP32 feed at `/safety_band` and only displays readings received from the band.
+A smart wearable safety system designed to protect night-shift workers by monitoring health and movement conditions and displaying available emergency sensor information through a real-time dashboard.
 
-## Run locally
+The project combines an ESP32-based wearable device with a responsive React/Vite web application using Firebase Authentication and Realtime Database.
 
-1. Run `npm install` in this folder.
-2. Keep the existing `.env` Firebase values. For a fresh local checkout, copy `.env.example` to `.env` and enter the values from the existing Firebase project.
-3. Confirm Firebase Authentication Email/Password is enabled. Review and publish `database.rules.json` as described below.
-4. Run `npm run dev` and open the local URL printed by Vite. Use `npm run build` for a production build.
+## Problem Statement
 
-The app reads `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, and `VITE_FIREBASE_APP_ID`. Never put a Firebase service-account key in the browser app.
+Night-shift workers can face safety risks due to fatigue, accidents, falls, and medical emergencies. In situations where workers cannot request help themselves, timely detection and access to emergency information are important.
 
-## Realtime Database structure
+The Night Shift Safety Band aims to improve worker safety through wearable sensors, emergency alerts, GPS information, and a centralized monitoring dashboard.
+
+## Key Features
+
+1. **Fall Detection:** Uses motion sensor readings to identify possible falls.
+2. **Unconsciousness Monitoring:** Combines available heart-rate and movement information to identify potential emergencies.
+3. **Electric Shock Detection:** Intended to identify possible electric-shock-related events through sensor readings.
+4. **Emergency Cancel Window:** Provides a planned opportunity for workers to cancel false alarms.
+5. **Automatic Escalation:** Designed to escalate emergency notifications to designated contacts.
+6. **Location Tracking:** Displays available GPS coordinates and location information.
+7. **Manual SOS:** Supports emergency SOS information from the wearable device.
+8. **Admin Dashboard:** Allows authorized administrators to monitor sensor information and manage worker accounts.
+9. **Worker Dashboard:** Allows approved workers to access their dashboard.
+10. **Registration and Approval:** Workers can register, while administrators review registration requests.
+
+## How It Works
+
+1. The ESP32 wearable device collects sensor information.
+2. Sensor readings are sent to the Firebase Realtime Database under `/safety_band`.
+3. The web application subscribes to the database and displays available sensor readings.
+4. Administrators can monitor the shared sensor feed and manage worker profiles.
+5. Workers can access the application after their accounts are approved.
+
+## Components Used
+
+### Hardware
+
+- ESP32 – Main microcontroller.
+- MPU6050 – Accelerometer and gyroscope.
+- MAX30102 – Heart-rate sensor.
+- Active Buzzer – Audio alerts.
+- Push Button – Manual input.
+- OLED Display – Displays device information.
+
+### Software
+
+- React
+- Vite
+- JavaScript
+- Firebase Authentication
+- Firebase Realtime Database
+- HTML and CSS
+
+## Run Locally
+
+1. Install Node.js.
+2. Open the project folder in a terminal.
+3. Install dependencies:
+
+   `npm install`
+
+4. Configure the Firebase environment variables.
+5. Start the development server:
+
+   `npm run dev`
+
+6. Open the local URL displayed by Vite.
+
+To create a production build:
+
+`npm run build`
+
+## Environment Variables
+
+The application uses the following Firebase environment variables:
+
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_DATABASE_URL`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_STORAGE_BUCKET`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
+
+For a fresh local setup, copy `.env.example` to `.env` and enter the appropriate Firebase configuration values.
+
+Never expose Firebase service-account keys or other private credentials in the browser application.
+
+## Login and Registration
+
+- The login page provides separate Admin and Worker portal options.
+- Workers can register using their name, age, Gmail address, and password.
+- Worker accounts are initially assigned the `pending` approval status.
+- Administrators can approve or reject worker registrations.
+- Only approved workers can access the Worker Dashboard.
+- Admin access is controlled through owner-managed Firebase account permissions.
+- Workers cannot grant themselves administrator access.
+
+## First Admin Setup
+
+An owner must configure the first administrator through Firebase Console:
+
+1. Register an account using the Admin request option.
+2. Copy the account's Firebase Authentication UID.
+3. Update the corresponding Realtime Database profile:
+   - `role: "admin"`
+   - `approvalStatus: "approved"`
+   - `approved: true`
+
+The `/admins/{uid}` compatibility entry can also be maintained for existing owner-managed accounts.
+
+## Firebase Realtime Database Structure
+
+The application uses the following database paths:
 
 ```text
 /admins/{uid} = true
+
 /users/{uid}
   name
   email
   workerId
-  role                 "worker" | "admin"
-  requestedRole        "worker" | "admin"
-  approvalStatus       "pending" | "approved" | "rejected"
-  approved             legacy compatibility boolean
-  registeredAt         server timestamp
-  approvedAt           server timestamp
-  approvedBy           approving admin's Firebase Auth UID
-  rejectedAt           server timestamp
-  rejectedBy           rejecting admin's Firebase Auth UID
-/safety_band           existing ESP32 sensor feed
+  role
+  requestedRole
+  approvalStatus
+  approved
+  registeredAt
+  approvedAt
+  approvedBy
+  rejectedAt
+  rejectedBy
+
+/safety_band
+  Existing ESP32 sensor feed
 ```
 
-`approvalStatus` is the current status field. For existing profiles that only have `approved`, the app continues to read that boolean as a fallback. Approval writes keep the compatibility boolean synchronized. No existing account or sensor data needs to be deleted.
+The `approvalStatus` field is the current account approval field. Existing profiles using the `approved` boolean remain supported as a compatibility fallback.
 
-## Login and registration
+## Firebase Realtime Database Security Rules
 
-- `/login` presents separate Admin and Worker portal choices. Admin login verifies the authenticated UID's `/users/{uid}` profile, `role: "admin"`, and owner-controlled approval status. Workers register with Gmail and password, then sign in with those credentials.
-- Worker registration collects name, age, Gmail, and password. The Firebase Auth UID keys a profile with `role: "worker"` and `approvalStatus: "pending"`; Workers cannot request or assign themselves the Admin role.
-- Admin registration remains a separate owner-approved process. Admins can approve or reject Worker registrations. Approval decisions are written to Realtime Database with a server timestamp and the acting Admin UID. Pending and rejected Workers cannot open the Worker Dashboard.
-- An Admin request does not create Admin access. A Firebase project owner must set that authenticated user's profile to `role: "admin"`, `approvalStatus: "approved"`, and `approved: true`. Client database rules permit only the initial pending profile write, so the registrant cannot grant their own approval. `/admins/{uid}: true` remains supported for existing owner-managed accounts.
+The project includes `database.rules.json` for controlling access to Firebase Realtime Database.
 
-## First admin
+Before publishing the rules:
 
-An owner must set up an Admin in Firebase Console using that account's Firebase Authentication UID:
+1. Replace `REPLACE_WITH_EXISTING_ESP32_FIREBASE_AUTH_UID` with the Firebase Authentication UID already used by the ESP32.
+2. Open Firebase Console.
+3. Navigate to Realtime Database → Rules.
+4. Review and publish the rules.
 
-1. Register through the app, selecting **Admin request**.
-2. Copy that account's UID from Firebase Authentication.
-3. In Realtime Database, update `/users/{UID}/role` to `admin`, `/users/{UID}/approvalStatus` to `approved`, and `/users/{UID}/approved` to `true`. Optionally maintain `/admins/{UID}` as boolean `true` for compatibility with existing owner tooling.
+The rules are designed to:
 
-Client writes to `/admins` are denied. Add further Admin accounts using the same owner-managed process. The rules grant Admin data access only when the signed-in user's own profile is approved with the Admin role, or the UID is explicitly listed under `/admins`.
+- Deny public database reads and writes.
+- Allow authorized administrators to manage worker profiles.
+- Allow workers to read their own profiles.
+- Restrict sensor writes to the existing ESP32 authentication account.
+- Prevent users from granting themselves administrator approval.
 
-## Firebase Realtime Database rules
+## Sensor Data
 
-In `database.rules.json`, replace `REPLACE_WITH_EXISTING_ESP32_FIREBASE_AUTH_UID` with the UID of the Firebase Authentication account the ESP32 already uses. Then publish the rules in Firebase Console → Realtime Database → Rules. The ESP32 keeps its Firebase Authentication method and can write `/safety_band` only when authenticated as that UID. No other account can write sensor data. The rules deny public reads and writes, allow admins to read/manage worker profiles, and let workers read their own profile. Applying these rules replaces the prior public sensor-write rule; do not leave a public rule active.
+The application subscribes to the `/safety_band` database path and displays available values, including:
 
-## Existing profiles
+- Heart rate
+- Finger detection
+- Motion readings
+- SOS status
+- Fall status
+- Heart-rate alert
+- Latitude and longitude
+- Altitude
+- City
+- Region
+- Country
 
-Existing profiles using `approved: true/false` remain readable. The application maps `true` to approved and `false` to pending if `approvalStatus` is absent. Existing worker IDs display as unavailable until an admin adds them. An Admin profile must have `role: "admin"` and an approved status; an `/admins/{uid}: true` entry remains compatible with existing owner tooling.
+Unavailable sensor values are displayed as unavailable.
 
-## Sensor data
+The Admin Dashboard monitors the current shared sensor feed. It does not assume individual device assignments to workers.
 
-The app subscribes to `/safety_band` and displays available `heartRate`, `fingerDetected`, `motionG`, `sos`, `fall`, `hrAlert`, `latitude`, `longitude`, `altitude`, `city`, `region`, and `country` values. Missing data is displayed as unavailable. The admin dashboard monitors the current shared feed; it does not infer per-worker device assignment.
-
-## Project layout
+## Project Layout
 
 ```text
 src/
-  components/   reusable access, status, sensor, and loading components
-  firebase/     Firebase initialization using the existing environment variables
-  layouts/      authentication layout
-  pages/        portal selection, registration, approvals, and dashboards
-  services/     Firebase Authentication and Realtime Database operations
-  styles/       responsive application styling
+  components/   Reusable UI and status components
+  firebase/     Firebase initialization
+  layouts/      Authentication layouts
+  pages/        Registration, approvals and dashboards
+  services/     Firebase operations
+  styles/       Application styling
+
 database.rules.json
 ```
-=======
-# # Night Shift Safety Band
- 
-A smart wearable device that detects falls, unconsciousness, and electric shock in night-shift workers, then automatically alerts emergency contacts with GPS location.
- 
-## Problem Statement
- 
-Night-shift workers face 30% higher injury rates due to fatigue, with limited help available when accidents occur. National data shows 24,000+ fall deaths and 12,971 electrocution deaths annually in India alone.
- 
-## Key Features
- 
-1. **Fall Detection**: Monitors sudden impact followed by stillness using motion sensors
-2. **Unconsciousness Detection**: Combines abnormal heart rate with no movement
-3. **Electric Shock Detection**: Detects violent jerks with heart rate spikes
-4. **10-Second Cancel Window**: Worker can press button to cancel false alarms
-5. **Automatic Escalation**: Alerts first contact, then second if no response
-6. **Ambulance Connection**: Sends location to nearest ambulance service
-7. **Manual SOS Button**: Worker can manually trigger help
- 
-## How It Works
- 
-1. Continuously monitors motion, heart rate, and GPS
-2. Detects three events: fall (impact + stillness), unconsciousness (no movement + abnormal pulse), or electric shock (violent jerk + heart rate spike)
-3. Vibrates for 10 seconds to give worker chance to cancel
-4. If unanswered, escalates to first contact → second contact → ambulance → hospital
-5. Sends live GPS location to emergency services
- 
-## Components Used
- 
-- ESP32 (main controller)
-- MPU6050 (accelerometer/gyroscope)
-- MAX30102 (heart rate sensor)
-- ACTIVE BUZZER
-- PUSH BUTTON
-- OLED DISPLAY
- 
-## Why This Solution?
- 
-- Detects multiple emergency types simultaneously
-- Gives worker 10 seconds to cancel false alarms
-- Full chain from worker to hospital
-- Low-cost (~2,000-3,000 INR) prototype
-- Solves critical safety gap for night-shift workers
- 
-## Simulation Results
- 
-- ESP32 successfully connected to MPU6050 sensor (simulation)
-- Sensor detects stillness vs motion accurately
-- Fall detection logic being tested in simulation
- 
-## Next Steps
- 
-- Build physical prototype with actual hardware
-- Cancel button and active buzzer testing
-- Implement cloud alert system with GPS location
-- Test with real fall scenarios and false alarm prevention
- 
+
+## Simulation and Testing
+
+The hardware development and simulation work includes:
+
+- ESP32 sensor connectivity testing.
+- MPU6050 motion and stillness monitoring.
+- Fall-detection logic testing.
+- Firebase integration for sensor data.
+- Dashboard testing for available sensor readings.
+
+Hardware and emergency-alert functionality should be tested with the actual device before being considered fully operational.
+
+## Future Improvements
+
+- Complete physical wearable prototype testing.
+- Improve false-alarm prevention.
+- Test the emergency cancel button and buzzer.
+- Integrate and verify cloud-based emergency notifications.
+- Improve GPS-based emergency location sharing.
+- Conduct real-world testing under controlled conditions.
+
 ## References
- 
-- OSHA worker fatigue guidelines
-- NIOSH (CDC) shiftwork safety
-- NCRB India 2022 accident statistics
-- National Safety Council fatigue data
->>>>>>> 8f250c778c0ef372b22f241c95dca8d8c9b1f82b
+
+- OSHA worker fatigue guidelines.
+- NIOSH (CDC) shiftwork safety resources.
+- NCRB India accident statistics.
+- National Safety Council fatigue resources.
